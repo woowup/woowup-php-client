@@ -1,5 +1,8 @@
 <?php
 namespace WoowUp\Endpoints;
+
+use WoowUp\Cleansers\EmailCleanser;
+
 /**
 *
 */
@@ -142,9 +145,19 @@ class Purchases extends Endpoint
 
         $sanitizedEmail = $this->cleanser->email->sanitize($originalEmail);
 
-        if ($sanitizedEmail !== false) {
-            $data['email'] = $sanitizedEmail;
+        if ($sanitizedEmail === false) {
+            return $data;
         }
+
+        // INVALID_EMAIL is the placeholder every customer shares: mapped to <document>@noemail.com,
+        // as Users and Multiusers do, so the purchase doesn't land on a customer it isn't from.
+        if ($sanitizedEmail === EmailCleanser::INVALID_EMAIL) {
+            $data['email'] = EmailCleanser::noemailFor($data['document'] ?? null, $data['service_uid'] ?? null, $data['telephone'] ?? null);
+
+            return $data;
+        }
+
+        $data['email'] = $sanitizedEmail;
 
         return $data;
     }
