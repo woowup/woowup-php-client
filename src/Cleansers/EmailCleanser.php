@@ -114,6 +114,22 @@ class EmailCleanser
     }
 
     /**
+     * Email to send instead of INVALID_EMAIL, which every customer shares: <id>@noemail.com with the
+     * first non-empty identifier, in the order given (document, service_uid, telephone). Without one,
+     * INVALID_EMAIL itself.
+     */
+    public static function noemailFor(...$ids): string
+    {
+        foreach ($ids as $id) {
+            if ($id) {
+                return $id . '@noemail.com';
+            }
+        }
+
+        return self::INVALID_EMAIL;
+    }
+
+    /**
      * Sanitizes an email: cleans, normalizes and validates.
      */
     public function sanitize($email)

@@ -1,12 +1,13 @@
 <?php
 namespace WoowUp\Endpoints;
+
+use WoowUp\Cleansers\EmailCleanser;
+
 /**
 *
 */
 class Purchases extends Endpoint
 {
-    const INVALID_EMAIL = 'noemail@noemail.com';
-
 	public function __construct($host, $apikey, \GuzzleHttp\ClientInterface $http = null)
 	{
 		parent::__construct($host, $apikey, $http);
@@ -150,13 +151,8 @@ class Purchases extends Endpoint
 
         // INVALID_EMAIL is the placeholder every customer shares: mapped to <document>@noemail.com,
         // as Users and Multiusers do, so the purchase doesn't land on a customer it isn't from.
-        if ($sanitizedEmail === self::INVALID_EMAIL) {
-            $localPart =
-                ($data['document']    ?? null) ?:
-                    ($data['service_uid'] ?? null) ?:
-                        ($data['telephone']   ?? null);
-
-            $data['email'] = $localPart ? $localPart . '@noemail.com' : $sanitizedEmail;
+        if ($sanitizedEmail === EmailCleanser::INVALID_EMAIL) {
+            $data['email'] = EmailCleanser::noemailFor($data['document'] ?? null, $data['service_uid'] ?? null, $data['telephone'] ?? null);
 
             return $data;
         }

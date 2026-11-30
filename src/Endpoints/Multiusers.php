@@ -1,9 +1,11 @@
 <?php
 namespace WoowUp\Endpoints;
 
+use WoowUp\Cleansers\EmailCleanser;
+
 class Multiusers extends Endpoint
 {
-    const INVALID_EMAIL = 'noemail@noemail.com';
+    const INVALID_EMAIL = EmailCleanser::INVALID_EMAIL;
     protected static $DEFAULT_IDENTITY = [
         'document'    => '',
         'email'       => '',
@@ -283,14 +285,7 @@ class Multiusers extends Endpoint
             $data['mailing_enabled_reason'] = 'other';
 
             if ($sanitizedEmail === self::INVALID_EMAIL) {
-                $localPart =
-                    ($data['document']    ?? null) ?:
-                        ($data['service_uid'] ?? null) ?:
-                            ($data['telephone']   ?? null);
-
-                $data['email'] = $localPart
-                    ? $localPart . '@noemail.com'
-                    : $sanitizedEmail;
+                $data['email'] = EmailCleanser::noemailFor($data['document'] ?? null, $data['service_uid'] ?? null, $data['telephone'] ?? null);
             }
 
             return $data;

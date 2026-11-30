@@ -23,6 +23,7 @@ spl_autoload_register(function ($class) {
 });
 
 use WoowUp\Cleansers\DataCleanser;
+use WoowUp\Cleansers\EmailCleanser;
 use WoowUp\Endpoints\Purchases;
 
 $passed = 0;
@@ -61,11 +62,27 @@ $casos = [
     'telephone sin los otros'     => [['email' => 'nosesabe@hotmail.com', 'telephone' => '1155556666'], '1155556666@noemail.com'],
     'varias direcciones'          => [['email' => 'ana@hotmail.com / juan@gmail.com', 'document' => '30123456'], '30123456@noemail.com'],
     'sin identificador'           => [['email' => 'no@mail.com'], 'noemail@noemail.com'],
+    // Un documento vacío se saltea (?:), igual que hacían Users y Multiusers antes del helper
+    'document vacío'              => [['email' => 'no@mail.com', 'document' => '', 'service_uid' => 'X1'], 'X1@noemail.com'],
 ];
 
 foreach ($casos as $caso => [$compra, $esperado]) {
     $out = emailDe($compra);
     check($out === $esperado, "$caso: {$compra['email']} -> " . var_export($out, true));
+}
+
+echo "\n--- EmailCleanser::noemailFor ---\n";
+
+$casos = [
+    [['30123456', 'X1', '1155556666'], '30123456@noemail.com'],
+    [[null, 'X1', '1155556666'], 'X1@noemail.com'],
+    [['', null, '1155556666'], '1155556666@noemail.com'],
+    [[null, null, null], 'noemail@noemail.com'],
+    [[], 'noemail@noemail.com'],
+];
+foreach ($casos as [$ids, $esperado]) {
+    $out = EmailCleanser::noemailFor(...$ids);
+    check($out === $esperado, 'noemailFor(' . implode(', ', array_map(function ($v) { return var_export($v, true); }, $ids)) . ") -> $out");
 }
 
 echo "\n--- el resto no cambia ---\n";
