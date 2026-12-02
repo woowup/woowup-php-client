@@ -58,6 +58,7 @@ class EmailCleanser
     const GENERIC_USERS = [
         'noemail', 'notiene', 'sincorreo', 'nomail', 'notemail', 'ninguno', 'nosesabe', 'nosabe',
         'noquiere', 'noquieredar', 'sinemail', 'sinmail', 'no', 'null', 'xxx', 'zzz',
+        'nousa', 'nousamail', 'notienemail', 'noutiliza',
     ];
 
     // Filler users that can also be a real mailbox on a company's own domain ("mail@empresa.com.ar",
