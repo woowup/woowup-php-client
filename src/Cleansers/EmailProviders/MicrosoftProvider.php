@@ -2,7 +2,6 @@
 
 namespace WoowUp\Cleansers\EmailProviders;
 
-use WoowUp\Cleansers\EmailCleanser;
 use WoowUp\Cleansers\Tld\TldCorrector;
 use WoowUp\Cleansers\Validators\LeadingLetterValidator;
 use WoowUp\Cleansers\Validators\LengthValidator;
@@ -42,6 +41,7 @@ class MicrosoftProvider implements EmailProvider
     // "com" or "co" go before a country, so anything else ("hotmail.net", "cim.ar") is no Microsoft domain.
     const TLD_PATTERN = '/^(com|[a-z]{2}|(com|co)\.[a-z]{2})$/';
 
+    // Matched against whole labels, so unlike EmailCleanser::KNOWN_DOMAINS (a substring search) it can hold "aol".
     const OTHER_PROVIDERS = ['gmail', 'yahoo', 'aol', 'icloud', 'mac', 'protonmail', 'proton', 'zoho'];
 
     const EXTRA_GENERIC_TERMS = ['hotmail', 'outlook', 'sinhotmail', 'nohotmail'];
@@ -55,7 +55,10 @@ class MicrosoftProvider implements EmailProvider
     /** @var array|null */
     private $validators = null;
 
-    public function __construct()
+    /**
+     * @param string[] $gmailVariants Gmail and its typos, so a Microsoft domain mixed with any of them is rejected
+     */
+    public function __construct(array $gmailVariants)
     {
         foreach (self::BRAND_VARIANTS as $brand => $variants) {
             foreach ($variants as $variant) {
@@ -63,7 +66,7 @@ class MicrosoftProvider implements EmailProvider
             }
         }
 
-        $this->otherProviders = array_fill_keys(array_merge(self::OTHER_PROVIDERS, EmailCleanser::GMAIL_DOMAINS), true);
+        $this->otherProviders = array_fill_keys(array_merge(self::OTHER_PROVIDERS, $gmailVariants), true);
     }
 
     public function canonicalDomain(string $emailDomain): ?string
