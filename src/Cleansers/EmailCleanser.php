@@ -197,6 +197,10 @@ class EmailCleanser
         }
 
         if ($this->tldCorrector !== null) {
+            if ($this->microsoftProvider !== null) {
+                $this->emailDomain = $this->microsoftProvider->withBrandFixed($this->emailDomain);
+            }
+
             $result = $this->tldCorrector->correct($this->emailDomain);
             if ($result->isIrrecoverable) {
                 return false;
@@ -376,7 +380,9 @@ class EmailCleanser
         }
 
         // "a@a.com", "test@test.com": the domain repeats the filler user, so it is no company's mailbox
-        return $root === $user || in_array($root, self::FREE_MAIL_ROOTS, true);
+        return $root === $user
+            || in_array($root, self::FREE_MAIL_ROOTS, true)
+            || ($this->microsoftProvider !== null && $this->microsoftProvider->canonicalDomain($domain) !== null);
     }
 
     private function isInvalidDomain(): bool
@@ -432,12 +438,14 @@ class EmailCleanser
     }
 
     /**
-     * Country suffixes are left alone: the TldCorrector's denylist would turn the real "hotmail.co"
-     * (Colombia) into "hotmail.com". Only a 3-letter suffix the provider didn't fix ("cim") goes to it.
+     * A real country suffix is left alone: the TldCorrector's denylist would turn "hotmail.co" (Colombia)
+     * into "hotmail.com".
      */
     private function correctMicrosoftTld(string $domain): ?string
     {
-        if ($this->tldCorrector === null || preg_match('/\.[a-z]{2}$/', $domain)) {
+        $suffix = substr($domain, strrpos($domain, '.') + 1);
+
+        if ($this->tldCorrector === null || (strlen($suffix) === 2 && $this->tldCorrector->isValidTld($suffix))) {
             return $domain;
         }
 

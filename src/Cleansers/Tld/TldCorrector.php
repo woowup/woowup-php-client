@@ -79,6 +79,11 @@ class TldCorrector
         return $this->iana->isValid($tld) || in_array($tld, $this->protectedTlds, true);
     }
 
+    public function isValidTld(string $tld): bool
+    {
+        return $this->isRecognized($tld);
+    }
+
     /**
      * Receives the domain portion as stored in EmailCleanser (e.g. "@hotmail.comm").
      * Returns a TldCorrectionResult with the corrected "@domain.tld" or irrecoverable flag.

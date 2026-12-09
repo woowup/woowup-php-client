@@ -71,6 +71,23 @@ class MicrosoftProvider implements EmailProvider
     }
 
     /**
+     * "@hotmial.c" -> "@hotmail.c": only the brand, so the TldCorrector sees a provider it knows and fixes
+     * the suffix as one ("hotmail.c" -> "hotmail.com", where a company domain would get ".co").
+     */
+    public function withBrandFixed(string $emailDomain): string
+    {
+        $labels = explode('.', ltrim($emailDomain, '@'));
+        [$brand, $gluedComs] = $this->brandOf($labels[0]);
+
+        if ($brand === null || $gluedComs > 0) {
+            return $emailDomain;
+        }
+
+        $labels[0] = $brand;
+        return '@' . implode('.', $labels);
+    }
+
+    /**
      * A Microsoft brand next to another provider ("hotmail.yahoo.com") or to a second Microsoft brand
      * ("hotmail.outlook.com"): there is no telling which one the customer meant.
      */

@@ -64,6 +64,9 @@ runTable($on, [
     ['juan@hotmail.con.ar',        'juan@hotmail.com.ar'],
     ['juan@hotmail.comar',         'juan@hotmail.com.ar'],
     ['juan@putlook.es',            'juan@outlook.es'],
+    ['juan@hotmeil.com',           'juan@hotmail.com'],
+    ['test@hotmeil.com',           $invalid],
+    ['prueba@putlook.com.ar',      $invalid],
     ['juan@msn.com',               'juan@msn.com'],
     ['juan@lve.com',               'juan@lve.com'],
     ['juan@mail.hotmail.com',      'juan@mail.hotmail.com'],
@@ -104,6 +107,7 @@ runTable($off, [
     ['123juan@hotmail.com',      '123juan@hotmail.com'],
     ['juan@hotmial.com.ar',      'juan@hotmial.com.ar'],
     ['hotmail@hotmail.com',      'hotmail@hotmail.com'],
+    ['test@hotmeil.com',         'test@hotmeil.com'],
     ['jp@hotmail.com',           'jp@hotmail.com'],
     ['juan@hotmail.outlook.com', 'juan@hotmail.outlook.com'],
 ]);
@@ -123,6 +127,10 @@ runTable($withTld, [
     ['1juan@hotmail.c',   false],
     ['jo@hotmail.coma',   false],
     ['hotmail@hotmail.c', false],
+    ['juan@hotmial.c',    'juan@hotmail.com'],
+    ['juan@hotmial.cp',   'juan@hotmail.com'],
+    ['juan@hotmial.coma', 'juan@hotmail.com'],
+    ['juan@hotmial.co',   'juan@hotmail.co'],
 ]);
 $withTld->sanitize('juan@hotmail.c');
 check($withTld->wasValidatedByProvider() && $withTld->wasTldCorrected(), 'juan@hotmail.c fixed by the corrector still goes through the Microsoft rules');
