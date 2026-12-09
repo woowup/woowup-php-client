@@ -85,6 +85,21 @@ class TldCorrector
      */
     public function correct(string $emailDomain): TldCorrectionResult
     {
+        $result = $this->correctSuffix($emailDomain);
+        if ($result->isIrrecoverable) {
+            return $result;
+        }
+
+        $domain    = ltrim($result->correctedDomain, '@');
+        $collapsed = $this->collapseRepeatedGenericLabel($domain);
+        if ($collapsed === $domain) {
+            return $result;
+        }
+        return TldCorrectionResult::corrected('@' . $collapsed);
+    }
+
+    private function correctSuffix(string $emailDomain): TldCorrectionResult
+    {
         // Strip leading "@" for processing, restore it in the result.
         $domain = ltrim($emailDomain, '@');
         list($name, $tld) = $this->splitAtLastDot($domain);
@@ -343,6 +358,20 @@ class TldCorrector
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    // "hotmail.com.com" passes as valid because only the last label is checked, and
+    // correcting "fibertel.com.comar" yields "fibertel.com.com.ar". The first label
+    // is the domain name itself, never a repeated generic label.
+    private function collapseRepeatedGenericLabel(string $domain): string
+    {
+        $labels = explode('.', $domain);
+        for ($i = count($labels) - 1; $i > 1; $i--) {
+            if ($labels[$i] === $labels[$i - 1] && in_array($labels[$i], self::TWO_LEVEL_CONTEXT_LABELS, true)) {
+                array_splice($labels, $i, 1);
+            }
+        }
+        return implode('.', $labels);
+    }
 
     /**
      * Splits "hotmail.comm" into ["hotmail", "comm"].
