@@ -85,15 +85,23 @@ class TldCorrector
      */
     public function correct(string $emailDomain): TldCorrectionResult
     {
-        // Strip leading "@" for processing, restore it in the result.
-        $domain = ltrim($emailDomain, '@');
-
-        $collapsed = $this->collapseRepeatedGenericLabel($domain);
-        if ($collapsed !== $domain) {
-            $result = $this->correct('@' . $collapsed);
-            return $result->isIrrecoverable ? $result : TldCorrectionResult::corrected($result->correctedDomain);
+        $result = $this->correctSuffix($emailDomain);
+        if ($result->isIrrecoverable) {
+            return $result;
         }
 
+        $domain    = ltrim($result->correctedDomain, '@');
+        $collapsed = $this->collapseRepeatedGenericLabel($domain);
+        if ($collapsed === $domain) {
+            return $result;
+        }
+        return TldCorrectionResult::corrected('@' . $collapsed);
+    }
+
+    private function correctSuffix(string $emailDomain): TldCorrectionResult
+    {
+        // Strip leading "@" for processing, restore it in the result.
+        $domain = ltrim($emailDomain, '@');
         list($name, $tld) = $this->splitAtLastDot($domain);
 
         if ($tld === '') {
@@ -208,7 +216,7 @@ class TldCorrector
             return TldCorrectionResult::unchanged('@' . $name . '.' . $tld);
         }
 
-        return TldCorrectionResult::corrected($this->joinCorrected($name, $candidate));
+        return TldCorrectionResult::corrected('@' . $name . '.' . $candidate);
     }
 
     private function correctCustomDomain(string $name, string $tld): TldCorrectionResult
@@ -222,7 +230,7 @@ class TldCorrector
             return TldCorrectionResult::irrecoverable();
         }
 
-        return TldCorrectionResult::corrected($this->joinCorrected($name, $corrected));
+        return TldCorrectionResult::corrected('@' . $name . '.' . $corrected);
     }
 
     // -------------------------------------------------------------------------
@@ -351,8 +359,9 @@ class TldCorrector
     // Helpers
     // -------------------------------------------------------------------------
 
-    // "hotmail.com.com" passes as valid because only the last label is checked.
-    // The first label is the domain name itself, never a repeated generic label.
+    // "hotmail.com.com" passes as valid because only the last label is checked, and
+    // correcting "fibertel.com.comar" yields "fibertel.com.com.ar". The first label
+    // is the domain name itself, never a repeated generic label.
     private function collapseRepeatedGenericLabel(string $domain): string
     {
         $labels = explode('.', $domain);
@@ -362,16 +371,6 @@ class TldCorrector
             }
         }
         return implode('.', $labels);
-    }
-
-    // "fibertel.com" + "com.ar" (from "fibertel.com.comar") must not become "fibertel.com.com.ar".
-    private function joinCorrected(string $name, string $correctedSuffix): string
-    {
-        $labels = explode('.', $correctedSuffix);
-        if ($labels[0] === $this->splitAtLastDot($name)[1]) {
-            array_shift($labels);
-        }
-        return '@' . implode('.', array_merge([$name], $labels));
     }
 
     /**
