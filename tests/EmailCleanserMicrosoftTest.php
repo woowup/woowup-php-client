@@ -52,9 +52,9 @@ $invalid = EmailCleanser::INVALID_EMAIL;
 echo "\n--- Microsoft on, no TLD corrector ---\n";
 $on = new EmailCleanser(null, true);
 runTable($on, [
-    ['julieta.bloise@hotmail.com', 'julieta.bloise@hotmail.com'],
-    ['julieta@hotmial.com.ar',     'julieta@hotmail.com.ar'],
-    ['julieta@outlook.con',        'julieta@outlook.com'],
+    ['maria.lopez@hotmail.com', 'maria.lopez@hotmail.com'],
+    ['maria@hotmial.com.ar',     'maria@hotmail.com.ar'],
+    ['maria@outlook.con',        'maria@outlook.com'],
     ['ana@hotmail.com',            'ana@hotmail.com'],
     ['juan@hotmail.co',            'juan@hotmail.co'],
     ['juan@hotmailcom',            'juan@hotmail.com'],
@@ -92,7 +92,7 @@ runTable($on, [
 ]);
 
 echo "\n--- wasValidatedByProvider() ---\n";
-foreach (['ana@hotmail.com', 'julieta@hotmial.com.ar', 'juliana15@gmail.com'] as $email) {
+foreach (['ana@hotmail.com', 'maria@hotmial.com.ar', 'juliana15@gmail.com'] as $email) {
     $on->sanitize($email);
     check($on->wasValidatedByProvider() === true, "$email validated by a provider");
 }

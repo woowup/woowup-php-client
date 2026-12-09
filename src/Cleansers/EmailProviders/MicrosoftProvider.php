@@ -3,6 +3,7 @@
 namespace WoowUp\Cleansers\EmailProviders;
 
 use WoowUp\Cleansers\EmailCleanser;
+use WoowUp\Cleansers\Tld\TldCorrector;
 use WoowUp\Cleansers\Validators\LeadingLetterValidator;
 use WoowUp\Cleansers\Validators\LengthValidator;
 
@@ -51,16 +52,35 @@ class MicrosoftProvider implements EmailProvider
 
     const EXTRA_GENERIC_TERMS = ['hotmail', 'outlook', 'sinhotmail', 'nohotmail'];
 
+    private const GLUED_COM = 'com';
+
+    /** @var array<string, string> */
+    private $brandByVariant = [];
+    /** @var array<string, true> */
+    private $otherProviders;
+    /** @var array|null */
+    private $validators = null;
+
+    public function __construct()
+    {
+        foreach (self::BRAND_VARIANTS as $brand => $variants) {
+            foreach ($variants as $variant) {
+                $this->brandByVariant[$variant] = $brand;
+            }
+        }
+
+        $this->otherProviders = array_fill_keys(array_merge(self::OTHER_PROVIDERS, EmailCleanser::GMAIL_DOMAINS), true);
+    }
+
     public function canonicalDomain(string $emailDomain): ?string
     {
-        $labels = explode('.', trim(mb_strtolower(ltrim($emailDomain, '@')), " \t\n\r\0\x0B."));
-        [$brand, $gluedComs] = $this->brandOf($labels[0]);
+        [$brand, $gluedComs, $rest] = $this->parse($emailDomain);
 
         if ($brand === null) {
             return null;
         }
 
-        $tld = implode('.', array_merge(array_fill(0, $gluedComs, 'com'), array_slice($labels, 1)));
+        $tld = implode('.', array_merge(array_fill(0, $gluedComs, self::GLUED_COM), $rest));
         $tld = self::TLD_FIXES[$tld] ?? $tld;
 
         if (!preg_match(self::TLD_PATTERN, $tld)) {
@@ -71,20 +91,35 @@ class MicrosoftProvider implements EmailProvider
     }
 
     /**
-     * "@hotmial.c" -> "@hotmail.c": only the brand, so the TldCorrector sees a provider it knows and fixes
-     * the suffix as one ("hotmail.c" -> "hotmail.com", where a company domain would get ".co").
+     * "@hotmial.c" -> "@hotmail.c", so the TldCorrector fixes the suffix as a provider's ("hotmail.com")
+     * instead of as a company domain's ("hotmial.co").
      */
     public function withBrandFixed(string $emailDomain): string
     {
-        $labels = explode('.', ltrim($emailDomain, '@'));
-        [$brand, $gluedComs] = $this->brandOf($labels[0]);
+        [$brand, $gluedComs, $rest] = $this->parse($emailDomain);
 
         if ($brand === null || $gluedComs > 0) {
             return $emailDomain;
         }
 
-        $labels[0] = $brand;
-        return '@' . implode('.', $labels);
+        return '@' . implode('.', array_merge([$brand], $rest));
+    }
+
+    /**
+     * A real country suffix is left alone: the TldCorrector's denylist would turn "hotmail.co" (Colombia)
+     * into "hotmail.com".
+     */
+    public function finalizeDomain(string $domain, ?TldCorrector $tldCorrector): ?string
+    {
+        $suffix = substr($domain, strrpos($domain, '.') + 1);
+
+        if ($tldCorrector === null || (strlen($suffix) === 2 && $tldCorrector->isRecognized($suffix))) {
+            return $domain;
+        }
+
+        $result = $tldCorrector->correct($domain);
+
+        return $result->isIrrecoverable ? null : $result->correctedDomain;
     }
 
     /**
@@ -93,7 +128,6 @@ class MicrosoftProvider implements EmailProvider
      */
     public function hasMixedDomains(string $domainPart): bool
     {
-        $otherProviders = array_merge(self::OTHER_PROVIDERS, EmailCleanser::GMAIL_DOMAINS);
         $brands = [];
         $hasOther = false;
 
@@ -101,7 +135,7 @@ class MicrosoftProvider implements EmailProvider
             [$brand] = $this->brandOf($label);
             if ($brand !== null) {
                 $brands[$brand] = true;
-            } elseif (in_array($label, $otherProviders, true)) {
+            } elseif (isset($this->otherProviders[$label])) {
                 $hasOther = true;
             }
         }
@@ -111,35 +145,40 @@ class MicrosoftProvider implements EmailProvider
 
     public function validators(): array
     {
-        return array_merge(
+        return $this->validators ??= array_merge(
             [new LengthValidator(3, 64), new LeadingLetterValidator()],
             EmailUserValidators::common(self::EXTRA_GENERIC_TERMS)
         );
     }
 
     /**
-     * "hotmial" -> ["hotmail", 0]; a brand with "com" glued on ("hotmailcom", "hotmailcomcom") also
-     * counts, returning how many.
-     *
-     * @return array{0: ?string, 1: int}
+     * @return array{0: ?string, 1: int, 2: string[]} brand, "com"s glued to it, labels after it
+     */
+    private function parse(string $emailDomain): array
+    {
+        $labels = explode('.', trim(mb_strtolower(ltrim($emailDomain, '@')), " \t\n\r\0\x0B."));
+        [$brand, $gluedComs] = $this->brandOf($labels[0]);
+
+        return [$brand, $gluedComs, array_slice($labels, 1)];
+    }
+
+    /**
+     * @return array{0: ?string, 1: int} brand ("hotmial" -> "hotmail") and how many "com"s were glued to it
+     *                                   ("hotmailcomcom" -> 2)
      */
     private function brandOf(string $label): array
     {
         $gluedComs = 0;
 
-        while (true) {
-            foreach (self::BRAND_VARIANTS as $brand => $variants) {
-                if (in_array($label, $variants, true)) {
-                    return [$brand, $gluedComs];
-                }
-            }
-
-            if (strlen($label) <= 3 || substr($label, -3) !== 'com') {
+        while (!isset($this->brandByVariant[$label])) {
+            if (strlen($label) <= strlen(self::GLUED_COM) || substr($label, -strlen(self::GLUED_COM)) !== self::GLUED_COM) {
                 return [null, 0];
             }
 
-            $label = substr($label, 0, -3);
+            $label = substr($label, 0, -strlen(self::GLUED_COM));
             $gluedComs++;
         }
+
+        return [$this->brandByVariant[$label], $gluedComs];
     }
 }
