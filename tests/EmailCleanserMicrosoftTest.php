@@ -67,6 +67,10 @@ runTable($on, [
     ['juan@hotmeil.com',           'juan@hotmail.com'],
     ['test@hotmeil.com',           $invalid],
     ['prueba@putlook.com.ar',      $invalid],
+    ['aaa@hotmail.con',            $invalid],
+    ['mail@hotmailcom',            $invalid],
+    ['sin@hotmail.cpm.ar',         $invalid],
+    ['juan@hotmail.xom',           'juan@hotmail.xom'],
     ['juan@msn.com',               'juan@msn.com'],
     ['juan@lve.com',               'juan@lve.com'],
     ['juan@mail.hotmail.com',      'juan@mail.hotmail.com'],
@@ -101,7 +105,7 @@ foreach (['ana@hotmail.com', 'maria@hotmial.com.ar', 'juliana15@gmail.com'] as $
     $on->sanitize($email);
     check($on->wasValidatedByProvider() === true, "$email validated by a provider");
 }
-foreach (['juan@empresa.com.ar', '123juan@hotmail.com', 'juan@mail.hotmail.com', 'juan@hotmail.xyz.ar'] as $email) {
+foreach (['juan@empresa.com.ar', '123juan@hotmail.com', 'juan@mail.hotmail.com', 'juan@hotmail.xyz.ar', 'juan@hotmail.xom', 'juan@live.net'] as $email) {
     $on->sanitize($email);
     check($on->wasValidatedByProvider() === false, "$email not validated by a provider");
 }
@@ -136,7 +140,11 @@ runTable($withTld, [
     ['juan@hotmial.cp',   'juan@hotmail.com'],
     ['juan@hotmial.coma', 'juan@hotmail.com'],
     ['juan@hotmial.co',   'juan@hotmail.co'],
+    ['juan@hotmail.xom',  'juan@hotmail.com'],
+    ['aaa@hotmail',       $invalid],
 ]);
+$withTld->sanitize('juan@hotmail.net');
+check($withTld->wasValidatedByProvider() === false, 'juan@hotmail.net is not a Microsoft domain');
 $withTld->sanitize('juan@hotmail.c');
 check($withTld->wasValidatedByProvider() && $withTld->wasTldCorrected(), 'juan@hotmail.c fixed by the corrector still goes through the Microsoft rules');
 

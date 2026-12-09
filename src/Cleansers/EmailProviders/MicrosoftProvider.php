@@ -38,9 +38,9 @@ class MicrosoftProvider implements EmailProvider
         'comar'   => 'com.ar',
     ];
 
-    // Stricter than EmailCleanser::FREE_MAIL_TLD_PATTERN: Microsoft only uses "com" or "co" before a country,
-    // so anything else there ("cim.ar") is a typo nobody can resolve, not a Microsoft domain.
-    const TLD_PATTERN = '/^([a-z]{2,3}|(com|co)\.[a-z]{2})$/';
+    // Stricter than EmailCleanser::FREE_MAIL_TLD_PATTERN: Microsoft's only generic suffix is "com", and only
+    // "com" or "co" go before a country, so anything else ("hotmail.net", "cim.ar") is no Microsoft domain.
+    const TLD_PATTERN = '/^(com|[a-z]{2}|(com|co)\.[a-z]{2})$/';
 
     const OTHER_PROVIDERS = ['gmail', 'yahoo', 'aol', 'icloud', 'mac', 'protonmail', 'proton', 'zoho'];
 

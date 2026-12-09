@@ -371,6 +371,11 @@ class EmailCleanser
             return false;
         }
 
+        // Before the TLD check: a provider recognizes its domain with a broken suffix too ("hotmail.con").
+        if ($this->ownedByProvider($domain)) {
+            return true;
+        }
+
         [$root, $tld] = array_pad(explode('.', ltrim($domain, '@'), 2), 2, '');
 
         if (!preg_match(self::FREE_MAIL_TLD_PATTERN, $tld)) {
@@ -378,9 +383,7 @@ class EmailCleanser
         }
 
         // "a@a.com", "test@test.com": the domain repeats the filler user, so it is no company's mailbox
-        return $root === $user
-            || in_array($root, self::FREE_MAIL_ROOTS, true)
-            || $this->ownedByProvider($domain);
+        return $root === $user || in_array($root, self::FREE_MAIL_ROOTS, true);
     }
 
     private function isInvalidDomain(): bool
