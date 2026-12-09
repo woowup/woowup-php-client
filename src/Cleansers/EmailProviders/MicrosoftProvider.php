@@ -29,24 +29,18 @@ class MicrosoftProvider implements EmailProvider
         'msn'  => ['msn'],
     ];
 
+    // Typos of "com", bare ("hotmail.con") or before a country suffix ("hotmail.cpm.ar").
+    const COM_TYPOS = ['', 'con', 'cmo', 'cpm', 'vom', 'comm', 'coom', 'cm', 'om', 'comcom'];
+
     const TLD_FIXES = [
-        ''        => 'com',
-        'con'     => 'com',
-        'cmo'     => 'com',
-        'cpm'     => 'com',
-        'vom'     => 'com',
-        'comm'    => 'com',
-        'coom'    => 'com',
-        'cm'      => 'com',
-        'om'      => 'com',
-        'comcom'  => 'com',
         'com.com' => 'com',
-        'con.ar'  => 'com.ar',
         'com.ra'  => 'com.ar',
         'comar'   => 'com.ar',
     ];
 
-    const TLD_PATTERN = '/^[a-z]{2,3}(\.[a-z]{2})?$/';
+    // Stricter than EmailCleanser::FREE_MAIL_TLD_PATTERN: Microsoft only uses "com" or "co" before a country,
+    // so anything else there ("cim.ar") is a typo nobody can resolve, not a Microsoft domain.
+    const TLD_PATTERN = '/^([a-z]{2,3}|(com|co)\.[a-z]{2})$/';
 
     const OTHER_PROVIDERS = ['gmail', 'yahoo', 'aol', 'icloud', 'mac', 'protonmail', 'proton', 'zoho'];
 
@@ -80,8 +74,15 @@ class MicrosoftProvider implements EmailProvider
             return null;
         }
 
-        $tld = implode('.', array_merge(array_fill(0, $gluedComs, self::GLUED_COM), $rest));
-        $tld = self::TLD_FIXES[$tld] ?? $tld;
+        $labels = array_merge(array_fill(0, $gluedComs, self::GLUED_COM), $rest) ?: [''];
+        $tld = implode('.', $labels);
+
+        if (isset(self::TLD_FIXES[$tld])) {
+            $tld = self::TLD_FIXES[$tld];
+        } elseif (count($labels) <= 2 && in_array($labels[0], self::COM_TYPOS, true)) {
+            $labels[0] = self::GLUED_COM;
+            $tld = implode('.', $labels);
+        }
 
         if (!preg_match(self::TLD_PATTERN, $tld)) {
             return null;

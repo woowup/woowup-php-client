@@ -71,6 +71,11 @@ runTable($on, [
     ['juan@lve.com',               'juan@lve.com'],
     ['juan@mail.hotmail.com',      'juan@mail.hotmail.com'],
     ['juan@hotmail.empresa.com.ar', 'juan@hotmail.empresa.com.ar'],
+    ['juan@hotmail.co.uk',         'juan@hotmail.co.uk'],
+    ['juan@hotmail.cpm.ar',        'juan@hotmail.com.ar'],
+    ['juan@live.con.mx',           'juan@live.com.mx'],
+    ['juan@hotmail.xyz.ar',        'juan@hotmail.xyz.ar'],
+    ['juan@livecom.ar',            'juan@live.com.ar'],
     ['_juan@hotmail.com',          'juan@hotmail.com'],
     ['juan..perez@hotmail.com',    'juan.perez@hotmail.com'],
     ['juan+promo@outlook.com',     'juan+promo@outlook.com'],
@@ -96,7 +101,7 @@ foreach (['ana@hotmail.com', 'maria@hotmial.com.ar', 'juliana15@gmail.com'] as $
     $on->sanitize($email);
     check($on->wasValidatedByProvider() === true, "$email validated by a provider");
 }
-foreach (['juan@empresa.com.ar', '123juan@hotmail.com', 'juan@mail.hotmail.com'] as $email) {
+foreach (['juan@empresa.com.ar', '123juan@hotmail.com', 'juan@mail.hotmail.com', 'juan@hotmail.xyz.ar'] as $email) {
     $on->sanitize($email);
     check($on->wasValidatedByProvider() === false, "$email not validated by a provider");
 }
