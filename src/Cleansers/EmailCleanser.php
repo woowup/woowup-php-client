@@ -161,8 +161,7 @@ class EmailCleanser
         // raw value, so the purchase would still go out with it; INVALID_EMAIL maps both to
         // <document>@noemail.com.
         if ($this->hasSeveralAddresses($email)) {
-            $this->resetEmailParts();
-            return self::INVALID_EMAIL;
+            return $this->rejectAsInvalid();
         }
 
         $email = $this->cleanVtexEmail($email);
@@ -182,8 +181,7 @@ class EmailCleanser
         // INVALID_EMAIL, not false: on false the raw filler address would still be saved and sent
         // with the purchase; INVALID_EMAIL maps it to <document>@noemail.com (see hasSeveralAddresses()).
         if ($this->isGenericUser()) {
-            $this->resetEmailParts();
-            return self::INVALID_EMAIL;
+            return $this->rejectAsInvalid();
         }
 
         if ($this->isInvalidDomain()) {
@@ -196,23 +194,9 @@ class EmailCleanser
         }
 
         if ($this->tldCorrector !== null) {
-            foreach ($this->providers as $provider) {
-                $this->emailDomain = $provider->withBrandFixed($this->emailDomain);
-            }
-
-            $result = $this->tldCorrector->correct($this->emailDomain);
-            if ($result->isIrrecoverable) {
-                return false;
-            }
-            if ($result->wasCorrected) {
-                $this->emailDomain    = $result->correctedDomain;
-                $this->tldWasCorrected = true;
-            }
-
-            // "hotmail.c" only becomes a Microsoft domain here, and still has to pass its user rules.
-            $providerResult = $this->sanitizeWithProvider();
-            if ($providerResult !== null) {
-                return $providerResult;
+            $tldResult = $this->sanitizeWithTldCorrection();
+            if ($tldResult !== null) {
+                return $tldResult;
             }
         }
 
@@ -438,6 +422,47 @@ class EmailCleanser
         $this->validatedByProvider = true;
 
         return $cleanedUserEmail . $domain;
+    }
+
+    /**
+     * @return string|false|null null when the address goes on to the generic output with its corrected domain
+     */
+    private function sanitizeWithTldCorrection()
+    {
+        $brandFixed = $this->emailDomain;
+        foreach ($this->providers as $provider) {
+            $brandFixed = $provider->withBrandFixed($brandFixed);
+        }
+
+        $brandFixedResult = $this->tldCorrector->correct($brandFixed);
+
+        // "hotmail.c" only becomes a provider's domain here, and still has to pass the filler and user checks.
+        if (!$brandFixedResult->isIrrecoverable && $this->ownedByProvider($brandFixedResult->correctedDomain)) {
+            $this->emailDomain     = $brandFixedResult->correctedDomain;
+            $this->tldWasCorrected = $brandFixedResult->wasCorrected;
+
+            return $this->isGenericUser() ? $this->rejectAsInvalid() : $this->sanitizeWithProvider();
+        }
+
+        $result = $brandFixed === $this->emailDomain
+            ? $brandFixedResult
+            : $this->tldCorrector->correct($this->emailDomain);
+
+        if ($result->isIrrecoverable) {
+            return false;
+        }
+        if ($result->wasCorrected) {
+            $this->emailDomain     = $result->correctedDomain;
+            $this->tldWasCorrected = true;
+        }
+
+        return null;
+    }
+
+    private function rejectAsInvalid(): string
+    {
+        $this->resetEmailParts();
+        return self::INVALID_EMAIL;
     }
 
     private function ownedByProvider(string $emailDomain): bool

@@ -142,6 +142,9 @@ runTable($withTld, [
     ['juan@hotmial.co',   'juan@hotmail.co'],
     ['juan@hotmail.xom',  'juan@hotmail.com'],
     ['aaa@hotmail',       $invalid],
+    ['aaa@hotmail.xom',   $invalid],
+    ['mail@hotmail.cim',  $invalid],
+    ['juan@hotmial.net',  'juan@hotmial.net'],
 ]);
 $withTld->sanitize('juan@hotmail.net');
 check($withTld->wasValidatedByProvider() === false, 'juan@hotmail.net is not a Microsoft domain');
