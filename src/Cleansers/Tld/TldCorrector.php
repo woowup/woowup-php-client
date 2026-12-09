@@ -87,6 +87,13 @@ class TldCorrector
     {
         // Strip leading "@" for processing, restore it in the result.
         $domain = ltrim($emailDomain, '@');
+
+        $collapsed = $this->collapseRepeatedGenericLabel($domain);
+        if ($collapsed !== $domain) {
+            $result = $this->correct('@' . $collapsed);
+            return $result->isIrrecoverable ? $result : TldCorrectionResult::corrected($result->correctedDomain);
+        }
+
         list($name, $tld) = $this->splitAtLastDot($domain);
 
         if ($tld === '') {
@@ -201,7 +208,7 @@ class TldCorrector
             return TldCorrectionResult::unchanged('@' . $name . '.' . $tld);
         }
 
-        return TldCorrectionResult::corrected('@' . $name . '.' . $candidate);
+        return TldCorrectionResult::corrected($this->joinCorrected($name, $candidate));
     }
 
     private function correctCustomDomain(string $name, string $tld): TldCorrectionResult
@@ -215,7 +222,7 @@ class TldCorrector
             return TldCorrectionResult::irrecoverable();
         }
 
-        return TldCorrectionResult::corrected('@' . $name . '.' . $corrected);
+        return TldCorrectionResult::corrected($this->joinCorrected($name, $corrected));
     }
 
     // -------------------------------------------------------------------------
@@ -343,6 +350,29 @@ class TldCorrector
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    // "hotmail.com.com" passes as valid because only the last label is checked.
+    // The first label is the domain name itself, never a repeated generic label.
+    private function collapseRepeatedGenericLabel(string $domain): string
+    {
+        $labels = explode('.', $domain);
+        for ($i = count($labels) - 1; $i > 1; $i--) {
+            if ($labels[$i] === $labels[$i - 1] && in_array($labels[$i], self::TWO_LEVEL_CONTEXT_LABELS, true)) {
+                array_splice($labels, $i, 1);
+            }
+        }
+        return implode('.', $labels);
+    }
+
+    // "fibertel.com" + "com.ar" (from "fibertel.com.comar") must not become "fibertel.com.com.ar".
+    private function joinCorrected(string $name, string $correctedSuffix): string
+    {
+        $labels = explode('.', $correctedSuffix);
+        if ($labels[0] === $this->splitAtLastDot($name)[1]) {
+            array_shift($labels);
+        }
+        return '@' . implode('.', array_merge([$name], $labels));
+    }
 
     /**
      * Splits "hotmail.comm" into ["hotmail", "comm"].
