@@ -191,11 +191,9 @@ class EmailCleanser
             return false;
         }
 
-        foreach ($this->providers as $provider) {
-            $domain = $provider->canonicalDomain($this->emailDomain);
-            if ($domain !== null) {
-                return $this->sanitizeProviderEmail($provider, $domain);
-            }
+        $providerResult = $this->sanitizeWithProvider();
+        if ($providerResult !== null) {
+            return $providerResult;
         }
 
         if ($this->tldCorrector !== null) {
@@ -206,6 +204,12 @@ class EmailCleanser
             if ($result->wasCorrected) {
                 $this->emailDomain    = $result->correctedDomain;
                 $this->tldWasCorrected = true;
+
+                // "hotmail.c" only becomes a Microsoft domain here, and still has to pass its user rules.
+                $providerResult = $this->sanitizeWithProvider();
+                if ($providerResult !== null) {
+                    return $providerResult;
+                }
             }
         }
 
@@ -378,6 +382,21 @@ class EmailCleanser
     private function isInvalidDomain(): bool
     {
         return in_array(mb_strtolower($this->emailDomain), self::INVALID_DOMAINS, true);
+    }
+
+    /**
+     * @return string|false|null null when no provider owns the current domain
+     */
+    private function sanitizeWithProvider()
+    {
+        foreach ($this->providers as $provider) {
+            $domain = $provider->canonicalDomain($this->emailDomain);
+            if ($domain !== null) {
+                return $this->sanitizeProviderEmail($provider, $domain);
+            }
+        }
+
+        return null;
     }
 
     /**

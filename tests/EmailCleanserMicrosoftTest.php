@@ -119,7 +119,13 @@ runTable($withTld, [
     ['juan@hotmailcom',   'juan@hotmail.com'],
     ['juan@outlook.es',   'juan@outlook.es'],
     ['juan@hotmail..con', 'juan@hotmail.com'],
+    ['juan@hotmail.c',    'juan@hotmail.com'],
+    ['1juan@hotmail.c',   false],
+    ['jo@hotmail.coma',   false],
+    ['hotmail@hotmail.c', false],
 ]);
+$withTld->sanitize('juan@hotmail.c');
+check($withTld->wasValidatedByProvider() && $withTld->wasTldCorrected(), 'juan@hotmail.c fixed by the corrector still goes through the Microsoft rules');
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed > 0 ? 1 : 0);
