@@ -291,10 +291,7 @@ class Multiusers extends Endpoint
             return $data;
         }
 
-        $emailDomain = $this->cleanser->email->getEmailDomain();
-        $isGmail = ($emailDomain === '@gmail.com');
-
-        if (!$isGmail) {
+        if (!$this->cleanser->email->wasValidatedByProvider()) {
             if ($originalEmail !== $sanitizedEmail) {
                 $data['email'] = $sanitizedEmail;
                 if ($this->cleanser->email->wasTldCorrected()) {

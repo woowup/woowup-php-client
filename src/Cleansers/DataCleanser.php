@@ -54,6 +54,9 @@ class DataCleanser
     /** @var TldCorrector|null */
     private static $globalTldCorrector = null;
 
+    /** @var bool */
+    private static $globalMicrosoftValidation = false;
+
     /**
      * Configure a TldCorrector that will be used by all DataCleanser instances created afterwards.
      * Call once at application startup (e.g. from a feature-flag check in the Pimple provider).
@@ -65,6 +68,20 @@ class DataCleanser
     public static function configureGlobalTldCorrector(TldCorrector $corrector = null)
     {
         self::$globalTldCorrector = $corrector;
+    }
+
+    /**
+     * Same lifecycle as configureGlobalTldCorrector(): applies to DataCleanser instances created afterwards,
+     * and callers processing several accounts in one process set it again for every account.
+     */
+    public static function configureGlobalMicrosoftValidation(bool $enabled)
+    {
+        self::$globalMicrosoftValidation = $enabled;
+    }
+
+    public static function isGlobalMicrosoftValidationEnabled(): bool
+    {
+        return self::$globalMicrosoftValidation;
     }
 
     /**
@@ -81,7 +98,7 @@ class DataCleanser
     /** @return void */
     public function setTldCorrector(TldCorrector $corrector)
     {
-        $this->email = new EmailCleanser($corrector);
+        $this->email = new EmailCleanser($corrector, self::$globalMicrosoftValidation);
     }
 
     /**
@@ -95,7 +112,7 @@ class DataCleanser
         $this->postcode = new PostcodeCleanser();
         $this->telephone = new TelephoneCleanser();
         $this->tags = new TagsCleanser();
-        $this->email = new EmailCleanser(self::$globalTldCorrector);
+        $this->email = new EmailCleanser(self::$globalTldCorrector, self::$globalMicrosoftValidation);
         $this->gender = new GenderCleanser();
         $this->birthdate = new BirthdateCleanser();
         $this->customAttributes = new CustomAttributeCleanser();
