@@ -130,12 +130,17 @@ class Users extends Endpoint
      * 410). The API matches the start of first and last name, email, service_uid, telephone and
      * document, with no ORDER BY: callers looking for one exact value have to filter the result, and
      * a full page cannot be paged through without skipping rows. A limit above what the API returns
-     * is refused, since the capped page would look complete to a caller checking for a full one.
+     * is refused, since the capped page would look complete to a caller checking for a full one. So
+     * are '' and '0', which the API skips with an empty page that would read as no match, and blanks.
      *
      * @return array|false
      */
     public function realtimeSearch($search, $limit = 25)
     {
+        if (trim((string) $search) === '' || (string) $search === '0') {
+            throw new \InvalidArgumentException("realtime-search needs a search the API runs, got '$search'");
+        }
+
         if ($limit < 1 || $limit > self::REALTIME_SEARCH_MAX_LIMIT) {
             throw new \InvalidArgumentException("realtime-search takes a limit from 1 to " . self::REALTIME_SEARCH_MAX_LIMIT . ", got $limit");
         }
