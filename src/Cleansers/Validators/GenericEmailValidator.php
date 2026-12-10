@@ -53,6 +53,17 @@ class GenericEmailValidator implements ValidatorInterface
     private const MIN_USERNAME_LENGTH = 10;
     private const MAX_SIMPLE_DIGITS = 4;
 
+    /** @var string[] */
+    private $terms;
+
+    /**
+     * @param string[] $extraTerms provider-specific terms added to GENERIC_EMAILS
+     */
+    public function __construct(array $extraTerms = [])
+    {
+        $this->terms = array_merge(self::GENERIC_EMAILS, $extraTerms);
+    }
+
     /**
      * Validates that email doesn't contain generic/invalid terms.
      *
@@ -63,7 +74,7 @@ class GenericEmailValidator implements ValidatorInterface
     {
         $emailLower = strtolower($email);
 
-        foreach (self::GENERIC_EMAILS as $term) {
+        foreach ($this->terms as $term) {
             if ($this->isGenericEmail($emailLower, $term)) {
                 return false;
             }

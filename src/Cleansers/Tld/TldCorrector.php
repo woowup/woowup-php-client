@@ -74,7 +74,7 @@ class TldCorrector
         $this->newSuffixLog          = $config['new_suffix_log']          ?? null;
     }
 
-    private function isRecognized(string $tld): bool
+    public function isRecognized(string $tld): bool
     {
         return $this->iana->isValid($tld) || in_array($tld, $this->protectedTlds, true);
     }
