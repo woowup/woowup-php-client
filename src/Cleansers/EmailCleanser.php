@@ -25,21 +25,7 @@ class EmailCleanser
     const GENERIC_TLDS    = ["com", "net", "org", "info", "edu", "gov", "mil"];
     const GEOGRAPHIC_TLDS = ["ar", "es", "co", "pe", "bo", "br", "fr", "do", "co.uk"];
 
-    const GMAIL_DOMAINS = [
-        'gmail',
-        'gamil', 'gmial', 'gmai', 'gmal', 'gnail', 'gmaul', 'gmaol', 'gmaiol', 'gmaik', 'gmaio',
-        'gmeil', 'gmeel', 'gmel',
-        'gmaill', 'gmil', 'ggmail', 'gmmail', 'gmailm',
-        'gemail', 'gaiml', 'gail', 'gmailcom', 'gmailcomcom',
-        'gamail', 'gimail', 'gmasil', 'gmnail', 'gamial', 'gmauil', 'gomail', 'gmsil',
-        'gtmail', 'gmaqil', 'gmaail', 'gmiail', 'gmsail', 'gimai', 'gmaoil', 'gnmail',
-        'gmayl', 'gmisl', 'gamaoil', 'gimeil', 'gma8il', 'gamcil', 'giimail', 'gimil',
-        'gmaeil', 'gamlil', 'gfmail', 'gmia',
-        // The only variants with an embedded dot: users who typed an extra "." inside
-        // "gmail" (e.g. "g.mail.com"). Matched with strpos(), not a regex, so the dot
-        // is literal and needs no escaping.
-        'g.mail', 'gm.ail',
-    ];
+    const GMAIL_DOMAINS = GmailProvider::BRAND_VARIANTS['gmail'];
 
     const KNOWN_DOMAINS = [
         'hotmail', 'hot', 'outlook', 'yahoo', 'live', 'msn',
