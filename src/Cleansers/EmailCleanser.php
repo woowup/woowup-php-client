@@ -34,11 +34,8 @@ class EmailCleanser
 
     const INVALID_EMAIL = 'noemail@noemail.com';
 
-    // Marketplace-generated proxy addresses, not a real customer inbox.
-    const INVALID_DOMAINS = ['@mail.mercadolibre.com'];
-
-    // Sender addresses no customer reads, matched as the end of the whole email.
-    const INVALID_ADDRESS_SUFFIXES = ['noreply@mercadolibre.com'];
+    // Marketplace proxy and noreply addresses, not a real customer inbox, matched as the end of the email.
+    const INVALID_EMAIL_SUFFIXES = ['@mail.mercadolibre.com', 'noreply@mercadolibre.com'];
 
     // Filler users stores type when the customer gives no email ("no@mail.com", "nosesabe@hotmail.com").
     // Matched against the whole user, on any domain: they say "no email" and no real inbox is named
@@ -173,7 +170,7 @@ class EmailCleanser
             return $this->rejectAsInvalid();
         }
 
-        if ($this->isInvalidDomain() || $this->hasInvalidAddressSuffix()) {
+        if ($this->hasInvalidSuffix()) {
             return false;
         }
 
@@ -359,16 +356,11 @@ class EmailCleanser
         return $root === $user || in_array($root, self::FREE_MAIL_ROOTS, true);
     }
 
-    private function isInvalidDomain(): bool
-    {
-        return in_array(mb_strtolower($this->emailDomain), self::INVALID_DOMAINS, true);
-    }
-
-    private function hasInvalidAddressSuffix(): bool
+    private function hasInvalidSuffix(): bool
     {
         $email = mb_strtolower($this->emailUser . $this->emailDomain);
 
-        foreach (self::INVALID_ADDRESS_SUFFIXES as $suffix) {
+        foreach (self::INVALID_EMAIL_SUFFIXES as $suffix) {
             if (substr($email, -strlen($suffix)) === $suffix) {
                 return true;
             }
