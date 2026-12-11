@@ -37,6 +37,9 @@ class EmailCleanser
     // Marketplace-generated proxy addresses, not a real customer inbox.
     const INVALID_DOMAINS = ['@mail.mercadolibre.com'];
 
+    // Sender addresses no customer reads, matched as the end of the whole email.
+    const INVALID_ADDRESS_SUFFIXES = ['noreply@mercadolibre.com'];
+
     // Filler users stores type when the customer gives no email ("no@mail.com", "nosesabe@hotmail.com").
     // Matched against the whole user, on any domain: they say "no email" and no real inbox is named
     // like that. Partial matches are GenericEmailValidator's job (Gmail only).
@@ -170,7 +173,7 @@ class EmailCleanser
             return $this->rejectAsInvalid();
         }
 
-        if ($this->isInvalidDomain()) {
+        if ($this->isInvalidDomain() || $this->hasInvalidAddressSuffix()) {
             return false;
         }
 
@@ -359,6 +362,19 @@ class EmailCleanser
     private function isInvalidDomain(): bool
     {
         return in_array(mb_strtolower($this->emailDomain), self::INVALID_DOMAINS, true);
+    }
+
+    private function hasInvalidAddressSuffix(): bool
+    {
+        $email = mb_strtolower($this->emailUser . $this->emailDomain);
+
+        foreach (self::INVALID_ADDRESS_SUFFIXES as $suffix) {
+            if (substr($email, -strlen($suffix)) === $suffix) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
