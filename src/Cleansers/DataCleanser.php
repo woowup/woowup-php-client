@@ -57,6 +57,9 @@ class DataCleanser
     /** @var bool */
     private static $globalMicrosoftValidation = false;
 
+    /** @var string|null */
+    private static $globalTelephoneCountry = null;
+
     /**
      * Configure a TldCorrector that will be used by all DataCleanser instances created afterwards.
      * Call once at application startup (e.g. from a feature-flag check in the Pimple provider).
@@ -82,6 +85,21 @@ class DataCleanser
     public static function isGlobalMicrosoftValidationEnabled(): bool
     {
         return self::$globalMicrosoftValidation;
+    }
+
+    /**
+     * Account country (ISO 3166 alpha-3 in uppercase, e.g. "COL", as GET /account sends it) used to give local telephones their country code.
+     * Unlike the other globals it is read by TelephoneCleanser on every sanitize(), so it also applies to cleansers built earlier.
+     * Callers processing several accounts in one process set it again for every account, passing null to clear.
+     */
+    public static function configureGlobalTelephoneCountry(?string $countryIso3)
+    {
+        self::$globalTelephoneCountry = $countryIso3;
+    }
+
+    public static function getGlobalTelephoneCountry(): ?string
+    {
+        return self::$globalTelephoneCountry;
     }
 
     /**

@@ -6,6 +6,9 @@ namespace WoowUp\Endpoints;
  */
 class Account extends Endpoint
 {
+    /** @var string|null|false false until GET /account is read */
+    private $country = false;
+
     public function __construct($host, $apikey, \GuzzleHttp\ClientInterface $http = null)
     {
         parent::__construct($host, $apikey, $http);
@@ -37,18 +40,46 @@ class Account extends Endpoint
     public function multidentificatorSettings()
     {
         try {
-            $response = $this->get($this->host . '/account', []);
+            $payload = $this->accountPayload();
         } catch (\Throwable $e) {
             return null;
         }
+
+        $settings = $payload['multidentificator_settings'] ?? null;
+
+        return is_array($settings) && !empty($settings) ? $settings : null;
+    }
+
+    /**
+     * Throws when GET /account cannot be read: a run that went on without the country would send the
+     * same telephone in another format, so the caller decides. Only an answer is kept.
+     */
+    public function country(): ?string
+    {
+        if ($this->country !== false) {
+            return $this->country;
+        }
+
+        $payload = $this->accountPayload();
+        if ($payload === null) {
+            throw new \RuntimeException('GET /account did not answer with a payload');
+        }
+
+        $country = $payload['country'] ?? null;
+
+        return $this->country = is_string($country) && preg_match('/^[A-Z]{3}$/', $country) ? $country : null;
+    }
+
+    private function accountPayload(): ?array
+    {
+        $response = $this->get($this->host . '/account', []);
 
         if ($response->getStatusCode() != Endpoint::HTTP_OK) {
             return null;
         }
 
-        $data     = json_decode((string) $response->getBody(), true);
-        $settings = $data['payload']['multidentificator_settings'] ?? null;
+        $data = json_decode((string) $response->getBody(), true);
 
-        return is_array($settings) && !empty($settings) ? $settings : null;
+        return isset($data['payload']) && is_array($data['payload']) ? $data['payload'] : null;
     }
 }

@@ -20,6 +20,8 @@ use WoowUp\Cleansers\Validators\SequenceValidator;
 class TelephoneCleanser
 {
     private $formatter;
+    private $countrylessFormatter;
+    private $formatterCountry = null;
     private $validators;
 
     /**
@@ -27,7 +29,8 @@ class TelephoneCleanser
      */
     public function __construct()
     {
-        $this->formatter = new TelephoneFormatter();
+        $this->countrylessFormatter = new TelephoneFormatter();
+        $this->formatter = $this->countrylessFormatter;
         $this->validators = [
             new NumericValidator(),
             new LengthValidator(8, 15),
@@ -67,19 +70,25 @@ class TelephoneCleanser
             return false;
         }
 
+        // Cleansers are built with the client, before the caller can read the account country, so it is read on every call.
+        $country = DataCleanser::getGlobalTelephoneCountry();
+        if ($country !== $this->formatterCountry) {
+            $this->formatter = $country === null ? $this->countrylessFormatter : new TelephoneFormatter($country);
+            $this->formatterCountry = $country;
+        }
+
         $cleanedTelephone = $this->formatter->clean($telephone);
 
         if ($cleanedTelephone === '') {
             return false;
         }
 
-        foreach ($this->validators as $validator) {
-            if (!$validator->validate($cleanedTelephone)) {
-                return false;
-            }
-        }
+        $withoutAccountCode = $this->formatter !== $this->countrylessFormatter ? $this->countrylessFormatter->clean($telephone) : $cleanedTelephone;
+        $valid = $withoutAccountCode === $cleanedTelephone
+            ? $this->passesValidators($cleanedTelephone)
+            : $this->passesValidatorsWithAddedCode(ltrim($withoutAccountCode, '+'), ltrim($cleanedTelephone, '+'));
 
-        return $cleanedTelephone;
+        return $valid ? $cleanedTelephone : false;
     }
 
     /**
@@ -131,5 +140,36 @@ class TelephoneCleanser
         }
 
         return false;
+    }
+
+    /**
+     * The validators judge the number without the account's code: the "+" hides it from SequenceValidator and
+     * the code can form a run of repeated digits with it. Only the length is the full number's, so a 7-digit
+     * Panama landline is valid once it has its code.
+     */
+    private function passesValidatorsWithAddedCode(string $local, string $withCode): bool
+    {
+        if (!ctype_digit($local)) {
+            return false;
+        }
+
+        foreach ($this->validators as $validator) {
+            if (!$validator->validate($validator instanceof LengthValidator ? $withCode : $local)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function passesValidators(string $telephone): bool
+    {
+        foreach ($this->validators as $validator) {
+            if (!$validator->validate($telephone)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

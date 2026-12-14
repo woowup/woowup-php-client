@@ -23,9 +23,23 @@ class TelephoneFormatter
         '54', '56', '57', '52', '51', '598', '595', '593', '58', '55', '591'
     ];
 
-    public function __construct()
+    private const LOCAL_FORMAT = [
+        'COL' => ['code' => '57',  'local' => '/^(3\d{9}|60\d{8})$/'],
+        'ECU' => ['code' => '593', 'local' => '/^0?(9\d{8}|[2-7]\d{7})$/'],
+        'PAN' => ['code' => '507', 'local' => '/^(6\d{7}|[2-9]\d{6})$/'],
+    ];
+
+    private $countryIso3;
+
+    /** COUNTRY_CODE plus the account's own code, so a code missing from that list is known only for that account. */
+    private $countryCodes;
+
+    public function __construct(?string $countryIso3 = null)
     {
         $this->characterCleanser = new CharacterCleanser();
+        $this->countryIso3 = $countryIso3;
+        $accountCode = self::LOCAL_FORMAT[$countryIso3]['code'] ?? null;
+        $this->countryCodes = $accountCode === null ? self::COUNTRY_CODE : array_merge(self::COUNTRY_CODE, [$accountCode]);
     }
 
     /**
@@ -101,8 +115,14 @@ class TelephoneFormatter
         $hasPlus = $telephone[0] === '+';
         $cleanNumber = $hasPlus ? substr($telephone, 1) : $telephone;
 
-        foreach (self::COUNTRY_CODE as $code) {
+        $local = self::LOCAL_FORMAT[$this->countryIso3]['local'] ?? null;
+        $accountCode = self::LOCAL_FORMAT[$this->countryIso3]['code'] ?? null;
+
+        foreach ($this->countryCodes as $code) {
             if (strpos($cleanNumber, $code . $code) === 0) {
+                if ($code === $accountCode && preg_match($local, substr($cleanNumber, strlen($code)))) {
+                    continue;
+                }
                 $cleanNumber = substr($cleanNumber, strlen($code));
                 return $hasPlus ? '+' . $cleanNumber : $cleanNumber;
             }
@@ -197,13 +217,32 @@ class TelephoneFormatter
             return $telephone;
         }
 
-        foreach (self::COUNTRY_CODE as $countryCode) {
+        $withCode = $this->addCodeToLocalNumber($telephone);
+        if ($withCode !== null) {
+            return $withCode;
+        }
+
+        foreach ($this->countryCodes as $countryCode) {
             if (strpos($telephone, $countryCode) === 0) {
                 return '+' . $telephone;
             }
         }
 
         return $telephone;
+    }
+
+    /**
+     * Runs before the generic country-code check: an Ecuadorian landline "59812345" is not Uruguay's.
+     * The shape is matched, not the length, so "5718472905" (Bogotá already with the code) is left alone.
+     */
+    private function addCodeToLocalNumber(string $telephone): ?string
+    {
+        $format = self::LOCAL_FORMAT[$this->countryIso3] ?? null;
+        if ($format === null || !preg_match($format['local'], $telephone)) {
+            return null;
+        }
+
+        return '+' . $format['code'] . $telephone;
     }
 
     /**
@@ -222,7 +261,7 @@ class TelephoneFormatter
      */
     private function removeTrunkZero(string $telephone): string
     {
-        return preg_replace('/^\+(' . implode('|', self::COUNTRY_CODE) . ')0(\d{8,})$/', '+$1$2', $telephone);
+        return preg_replace('/^\+(' . implode('|', $this->countryCodes) . ')0(\d{8,})$/', '+$1$2', $telephone);
     }
 
     /**
